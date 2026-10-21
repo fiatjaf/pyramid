@@ -2,6 +2,8 @@ module github.com/fiatjaf/pyramid
 
 go 1.26.2
 
+toolchain go1.26.10
+
 require (
 	fiatjaf.com/nostr v0.0.0-20261109232600-26892fc52a80
 	fiatjaf.com/pomegranate v0.0.0-20261027011947-2a27a83afc38
