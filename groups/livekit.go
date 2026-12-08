@@ -295,6 +295,8 @@ func (group *Group) generateLiveKitServerToken() string {
 			RoomCreate: true,
 			RoomList:   true,
 			RoomAdmin:  true,
+			// livekit only honors roomAdmin for the room named here, ListParticipants fails without it
+			Room: group.Address.ID,
 		},
 	)
 
