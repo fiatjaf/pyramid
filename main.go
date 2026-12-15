@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"fiatjaf.com/nostr/nip11"
 	"fiatjaf.com/nostr/nip45/hyperloglog"
 	"fiatjaf.com/nostr/sdk"
+	kvstore_lmdb "fiatjaf.com/nostr/sdk/kvstore/lmdb"
 	"golang.org/x/crypto/acme/autocert"
 	"golang.org/x/sync/errgroup"
 
@@ -134,6 +136,12 @@ func main() {
 	// init sdk
 	global.Nostr = sdk.NewSystem()
 	global.Nostr.Store = global.IL.System
+	if kv, err := kvstore_lmdb.NewStore(filepath.Join(global.S.DataPath, "sdk-kv")); err != nil {
+		log.Fatal().Err(err).Msg("failed to open sdk kvstore")
+		return
+	} else {
+		global.Nostr.KVStore = kv
+	}
 
 	// init setup routes (no auth required) -- for one-time use only
 	if global.Settings.Domain == "" {
