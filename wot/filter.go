@@ -113,32 +113,39 @@ func ComputeAggregated(ctx context.Context) (XorFilter, error) {
 	all := sync.WaitGroup{}
 
 	log.Info().Int("n", queue.Size()).Msg("fetching secondary follow lists for follows")
-	for user := range queue.Range {
-		if slices.Contains(global.Settings.Wot.SpecificallyBlocked, user) {
-			continue
-		}
-		includeFollows := followedBy[user] >= minFollowedBy
 
-		all.Add(1)
-		go func() {
+	// the producer runs in the background since res is only drained by makeFilter below,
+	// and it acquires the semaphore before spawning so we never have more than 15 goroutines
+	go func() {
+		defer func() {
+			all.Wait()
+			close(res)
+		}()
+
+		for user := range queue.Range {
+			if slices.Contains(global.Settings.Wot.SpecificallyBlocked, user) {
+				continue
+			}
+
+			if followedBy[user] < minFollowedBy {
+				res <- user
+				continue
+			}
+
 			if err := sem.Acquire(ctx, 1); err != nil {
 				log.Error().Err(err).Msg("failed to acquire semaphore on wot building")
-				all.Done()
 				return
 			}
 
+			all.Add(1)
 			go func() {
-				ctx, cancel := context.WithTimeout(ctx, time.Second*7)
-				defer cancel()
-				if !includeFollows {
-					res <- user
-					sem.Release(1)
-					all.Done()
-					return
-				}
+				defer all.Done()
+				// only release after we're done sending, makeFilter keeps draining res independently
+				defer sem.Release(1)
 
+				ctx, cancel := context.WithTimeout(ctx, time.Second*7)
 				fl := global.Nostr.FetchFollowList(ctx, user).Items
-				sem.Release(1)
+				cancel()
 
 				res <- user
 				for _, f := range fl {
@@ -147,14 +154,8 @@ func ComputeAggregated(ctx context.Context) (XorFilter, error) {
 					}
 					res <- f.Pubkey
 				}
-				all.Done()
 			}()
-		}()
-	}
-
-	go func() {
-		all.Wait()
-		close(res)
+		}
 	}()
 
 	return makeFilter(res), nil
