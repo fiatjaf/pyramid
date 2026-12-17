@@ -36,7 +36,17 @@ while it is running, set the relay domain with a local API call (this only works
 curl -X POST -d "domain=relay.example.com" http://127.0.0.1:3334/setup/domain
 ```
 
-a minimal systemd unit looks like this:
+since you're listening on localhost, put it behind a reverse proxy (like nginx, Caddy or other) that does the TLS/HTTPS magic for you. with [Caddy](https://caddyserver.com) this is just:
+
+```
+pyramid.mydomain.tld {
+	reverse_proxy 127.0.0.1:3334
+}
+```
+
+you'll also have to setup the DNS records for `pyramid.mydomain.tld` (or whatever is your domain name, of course) so that it points to this machine you're running on.
+
+finally stop running the pyramid process directly in your terminal and set it up so systemd runs it. a minimal systemd unit looks like this:
 
 ```
 [Unit]
@@ -45,8 +55,8 @@ After=network.target
 
 [Service]
 User=pyramid
-WorkingDirectory=/home/pyramid/pyramid
-ExecStart=/home/pyramid/pyramid/pyramid
+WorkingDirectory=/root/pyramid
+ExecStart=/root/pyramid/pyramid
 Restart=always
 RestartSec=60
 Environment=HOST=127.0.0.1 PORT=3334
